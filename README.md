@@ -51,8 +51,8 @@ We keep that promise narrowly and honestly:
 - **Three modes.** Warn + replace (default), silently replace, or warn + block.
 - **An in-page, monospace filter editor** with a live test box, so you can see a
   rule work before you rely on it.
-- **A dockable panel.** Pin it to a corner, drag it around, or collapse it to a
-  mini-tab; we remember how you left it.
+- **A dockable panel.** Dock it to the chat field so it sits just above the box,
+  drag it anywhere, or collapse it to a mini-tab; we remember how you left it.
 - **Desktop and mobile Chromium.**
 
 ---
@@ -116,14 +116,20 @@ many items we currently detect in the field, live as you type.
 
 ### The panel: dock, move, hide
 
-- **Dock / undock** — the pin in the header pins the panel to the nearest page
-  corner, and deliberately chooses a corner that does **not** cover the chat
-  field. Press it again to undock and float freely.
-- **Move** — drag the panel by its header. Dragging unpins it: release while
-  docked to re-pin at the nearest corner, or drop it anywhere to leave it there.
+Only one overlay ever appears per page. On a page with nested frames, the frame
+that actually owns the AI-helper field is the one that shows it; every other
+frame stays silent.
+
+- **Dock / undock** — the pin in the header docks the panel to the chat field:
+  right-aligned inside the field's width and stacked just above it, so it never
+  covers the box you are reading. It is kept inside the viewport and cannot be
+  pushed off-screen. Press the pin again to undock and float freely.
+- **Move** — drag the panel by its header. Dragging unpins it: drop it anywhere
+  to leave it there, or press the pin to dock it back onto the field.
 - **Hide / show** — the **×** collapses the panel into a small shield mini-tab
-  showing the current match count. Click the mini-tab to bring the full panel
-  back. Corner, position and hidden state are remembered per browser.
+  showing the current match count, landing exactly where the pill sits. Click the
+  mini-tab to bring the full panel back. Dock state, position and hidden state
+  are remembered per browser.
 
 ### Modes
 
@@ -217,7 +223,8 @@ we test it the way it fails in real life.
   button are verified separately, because a masker that only covers one of them
   is a masker you cannot rely on.
 - **Both surfaces.** We verify the desktop page and the nested generator
-  iframes, since the helper field is not always in the top frame.
+  iframes, and confirm that exactly one overlay appears per page — the frame that
+  owns the helper field is the only one that shows chrome.
 
 Run the suite yourself with the command above; it needs nothing but Node.
 

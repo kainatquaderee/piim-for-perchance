@@ -81,6 +81,36 @@
     return bestScore >= 20 ? best : null;
   }
 
+  /* ----------------------------- single overlay ------------------------------ */
+
+  // True only in the frame that really owns Perchance's AI-helper field. Every
+  // other frame (preview iframes, editors, upload widgets) keeps quiet, so
+  // exactly one overlay ever appears per page.
+  function ownsField() {
+    return !!(state.input && document.contains(state.input)) && !ancestorOwnsField();
+  }
+
+  // Nested frames defer to the page: if the top document carries the AI-helper
+  // field, or is a different origin we cannot inspect, the frame stays quiet.
+  // Only a same-origin frame whose top has no such field may show the overlay.
+  function ancestorOwnsField() {
+    if (window === window.top) return false;
+    try {
+      const doc = window.top.document;
+      if (!doc) return true;
+      const el = doc.getElementById('aiAgentInputEl');
+      if (el && el.getClientRects().length) return true;
+      const cands = doc.querySelectorAll('textarea, [contenteditable="true"]');
+      for (let i = 0; i < cands.length; i++) {
+        const ph = cands[i].getAttribute('placeholder') || '';
+        if (PLACEHOLDER_RE.test(ph) && cands[i].getClientRects().length) return true;
+      }
+      return false;
+    } catch (e) {
+      return true;
+    }
+  }
+
   /* ----------------------------- value read/write ---------------------------- */
 
   function readValue(el) {
@@ -222,7 +252,6 @@
     const found = findChatInput();
     if (found && found !== state.input) {
       attach(found);
-      NS.overlay.mount();
       NS.overlay.setSettings(state.settings);
       NS.overlay.setStats(state.stats);
       NS.overlay.setLive(analyze());
@@ -242,7 +271,12 @@
     rafPending = true;
     requestAnimationFrame(function () {
       rafPending = false;
-      if (!state.input || !document.contains(state.input)) return;
+      const owned = ownsField();
+      if (!owned) {
+        NS.overlay.setChromeVisible(false);
+        NS.overlay.forceHide();
+        return;
+      }
       const r = state.input.getBoundingClientRect();
       state.lastRect = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
       NS.overlay.mount();
@@ -265,7 +299,6 @@
   function boot() {
     NS.getSettings().then(function (s) {
       state.settings = s;
-      NS.overlay.mount();
       NS.overlay.setSettings(s);
       NS.overlay.callbacks.onToggleEnabled = function (v) {
         NS.patchSettings({ enabled: v }).then(function (ns) { state.settings = ns; });
@@ -312,11 +345,12 @@
     if (!msg || !msg.type) return;
     if (msg.type === 'piim:getState') {
       ensureInput();
-      sendResponse({ ok: true, hasInput: !!state.input, live: analyze(), stats: state.stats });
+      sendResponse({ ok: true, hasInput: ownsField(), live: analyze(), stats: state.stats });
       return true;
     }
     if (msg.type === 'piim:scanNow') {
       ensureInput();
+      if (!ownsField()) { sendResponse({ ok: false }); return true; }
       const res = analyze();
       NS.overlay.mount();
       NS.overlay.setLive(res);
@@ -325,6 +359,8 @@
       return true;
     }
     if (msg.type === 'piim:openFilters') {
+      ensureInput();
+      if (!ownsField()) { sendResponse({ ok: false }); return true; }
       NS.overlay.mount();
       NS.overlay.openFilters();
       sendResponse({ ok: true });

@@ -176,7 +176,7 @@
         <span class="brand"><span class="shield">${SHIELD_SVG}</span> PIIM for Perchance</span>
         <span class="spacer"></span>
         <label class="switch" title="Enable masking"><input type="checkbox" id="enabled"><span></span></label>
-        <button class="icon" id="dockBtn" title="Dock to a corner">&#128204;</button>
+        <button class="icon" id="dockBtn" title="Dock to the chat field">&#128204;</button>
         <button class="icon" id="close" title="Hide panel">&#10005;</button>
       </header>
       <div class="modes" id="modes"></div>
@@ -218,7 +218,7 @@
     result: null,
     anchor: null,
     open: false,
-    chromeVisible: true,
+    chromeVisible: false,
     dragging: false,
     panel: Object.assign({}, NS.DEFAULT_PANEL || { docked: false, corner: 'tr', left: null, top: null, collapsed: false }),
     callbacks: {
@@ -295,6 +295,8 @@
       toast: shadow.getElementById('toast')
     };
     overlay.bind();
+    if (overlay.settings) overlay.setSettings(overlay.settings);
+    overlay.applyChrome();
     return overlay;
   };
 
@@ -356,60 +358,32 @@
 
   /* ------------------------------- dock / hide -------------------------------- */
 
-  const CORNERS = ['tl', 'tr', 'bl', 'br'];
   const PANEL_MARGIN = 10;
 
-  function cornerPoint(corner, w, h) {
-    const m = PANEL_MARGIN;
-    switch (corner) {
-      case 'tl': return { left: m, top: m };
-      case 'tr': return { left: window.innerWidth - w - m, top: m };
-      case 'bl': return { left: m, top: window.innerHeight - h - m };
-      default: return { left: window.innerWidth - w - m, top: window.innerHeight - h - m };
-    }
-  }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
-  function nearestCorner(left, top, w, h) {
-    let best = 'tr';
-    let bestD = Infinity;
-    CORNERS.forEach(function (c) {
-      const pt = cornerPoint(c, w, h);
-      const d = Math.abs(pt.left - left) + Math.abs(pt.top - top);
-      if (d < bestD) { bestD = d; best = c; }
-    });
-    return best;
-  }
-
-  function rectOf(pt, w, h) {
-    return { left: pt.left, top: pt.top, right: pt.left + w, bottom: pt.top + h };
-  }
-
-  function overlapArea(a, b) {
-    const w = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-    const h = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    return w * h;
-  }
-
-  // Corner pick that prefers not covering the chat field, then proximity to it.
-  function chooseCorner(w, h, from) {
+  // The chat field is the only place the overlay is allowed to live. Everything
+  // (pill, collapsed mini-tab, docked panel) is positioned relative to it.
+  function fieldRect() {
     const a = overlay.anchor;
-    let best = 'tr';
-    let bestScore = Infinity;
-    CORNERS.forEach(function (c) {
-      const rect = rectOf(cornerPoint(c, w, h), w, h);
-      let score;
-      if (a) {
-        const ov = overlapArea(rect, a);
-        const dx = Math.abs((rect.left + rect.right) - (a.left + a.right)) / 2;
-        const dy = Math.abs((rect.top + rect.bottom) - (a.top + a.bottom)) / 2;
-        score = ov > 0 ? 1e7 + ov : dx + dy;
-      } else {
-        const f = from || { left: 0, top: 0 };
-        score = Math.abs(rect.left - f.left) + Math.abs(rect.top - f.top);
-      }
-      if (score < bestScore) { bestScore = score; best = c; }
-    });
-    return best;
+    if (a && a.right > a.left && a.bottom > a.top) return a;
+    return {
+      left: window.innerWidth - 372,
+      right: window.innerWidth - 12,
+      top: window.innerHeight - 58,
+      bottom: window.innerHeight - 28
+    };
+  }
+
+  // Shared anchor point for the pill and the collapsed mini-tab: the top-right
+  // corner of the chat field, nudged inside the viewport if the field is high up.
+  function chromePoint(w, h) {
+    const a = fieldRect();
+    const margin = 8;
+    const left = clamp(a.right - w, margin, Math.max(margin, window.innerWidth - w - margin));
+    let top = a.top - 6 - h;
+    if (top < margin) top = clamp(a.bottom + 6, margin, Math.max(margin, window.innerHeight - h - margin));
+    return { left: left, top: top };
   }
 
   overlay.savePanel = function (patch) {
@@ -427,7 +401,7 @@
     const el = overlay.el;
     const p = overlay.panel;
     el.dockBtn.classList.toggle('on', !!p.docked);
-    el.dockBtn.title = p.docked ? 'Undock (pinned ' + String(p.corner).toUpperCase() + ')' : 'Dock to a corner';
+    el.dockBtn.title = p.docked ? 'Undock (free float)' : 'Dock to the chat field';
     if (p.collapsed) el.panel.hidden = true;
     else if (overlay.open) el.panel.hidden = false;
     overlay.applyChrome();
@@ -449,11 +423,7 @@
   overlay.positionMiniTab = function () {
     if (!overlay.mounted || overlay.el.miniTab.hidden) return;
     const tab = overlay.el.miniTab;
-    const w = tab.offsetWidth || 64;
-    const h = tab.offsetHeight || 26;
-    const ps = overlay.panel;
-    const corner = (ps.docked || ps.left == null) ? ps.corner : nearestCorner(ps.left, ps.top, w, h);
-    const pt = cornerPoint(corner, w, h);
+    const pt = chromePoint(tab.offsetWidth || 64, tab.offsetHeight || 26);
     tab.style.left = pt.left + 'px';
     tab.style.top = pt.top + 'px';
   };
@@ -489,11 +459,11 @@
 
   overlay.toggleDock = function () {
     if (!overlay.mounted) overlay.mount();
-    const r = overlay.el.panel.getBoundingClientRect();
     if (overlay.panel.docked) {
+      const r = overlay.el.panel.getBoundingClientRect();
       overlay.savePanel({ docked: false, left: r.left, top: r.top });
     } else {
-      overlay.savePanel({ docked: true, corner: chooseCorner(r.width, r.height, r) });
+      overlay.savePanel({ docked: true, left: null, top: null });
     }
   };
 
@@ -504,45 +474,36 @@
 
   overlay.positionPanel = function () {
     if (!overlay.mounted || overlay.el.panel.hidden || overlay.dragging) return;
+    const m = PANEL_MARGIN;
     const p = overlay.el.panel;
     const ps = overlay.panel;
-    const width = Math.min(340, window.innerWidth - 2 * PANEL_MARGIN);
+    const a = fieldRect();
+    const width = Math.min(340, Math.max(220, a.right - 2 * m), window.innerWidth - 2 * m);
     p.style.width = width + 'px';
     p.style.right = 'auto';
-    p.style.bottom = 'auto';
 
-    if (ps.docked) {
-      const h = p.getBoundingClientRect().height || 300;
-      const pt = cornerPoint(ps.corner, width, h);
-      p.style.left = pt.left + 'px';
-      p.style.top = pt.top + 'px';
-      p.style.maxHeight = Math.min(560, window.innerHeight - 2 * PANEL_MARGIN) + 'px';
-      return;
-    }
-
-    if (ps.left != null && ps.top != null) {
-      const rect = p.getBoundingClientRect();
-      const h = rect.height || 300;
-      p.style.left = Math.max(PANEL_MARGIN, Math.min(window.innerWidth - rect.width - PANEL_MARGIN, ps.left)) + 'px';
-      p.style.top = Math.max(PANEL_MARGIN, Math.min(window.innerHeight - h - PANEL_MARGIN, ps.top)) + 'px';
-      p.style.maxHeight = Math.min(560, window.innerHeight - 2 * PANEL_MARGIN) + 'px';
-      return;
-    }
-
-    const r = overlay.anchor || { top: window.innerHeight - 60, right: window.innerWidth - 12, left: window.innerWidth - 60, bottom: window.innerHeight - 30 };
-    const margin = 8;
-    let left = Math.min(r.right - width, window.innerWidth - width - margin);
-    left = Math.max(margin, left);
-    p.style.left = left + 'px';
-    const spaceAbove = r.top - margin;
-    if (spaceAbove > 260) {
+    // Docked (or never moved): sit inside the chat field, right-aligned to it
+    // and stacked just above the input, so it can never land outside the field.
+    if (ps.docked || ps.left == null || ps.top == null) {
+      const left = clamp(a.right - width, m, Math.max(m, window.innerWidth - width - m));
+      p.style.left = left + 'px';
       p.style.top = 'auto';
-      p.style.bottom = Math.max(margin, window.innerHeight - r.bottom + 44) + 'px';
-      p.style.maxHeight = Math.min(560, spaceAbove - 8) + 'px';
-    } else {
-      p.style.top = Math.min(r.bottom + 8, window.innerHeight - 120) + 'px';
-      p.style.maxHeight = Math.min(560, window.innerHeight - r.bottom - 20) + 'px';
+      p.style.bottom = Math.max(m, window.innerHeight - (a.top - 8)) + 'px';
+      p.style.maxHeight = Math.min(560, Math.max(180, a.top - 8 - m)) + 'px';
+      return;
     }
+
+    // Free float: dragged by the user, but still pinned inside the field area.
+    const rect = p.getBoundingClientRect();
+    const h = rect.height || 300;
+    let left = clamp(ps.left, m, Math.max(m, window.innerWidth - width - m));
+    let top = clamp(ps.top, m, Math.max(m, window.innerHeight - h - m));
+    const overlapsFieldX = left + width > a.left && left < a.right;
+    if (overlapsFieldX && top + h > a.top) top = Math.max(m, a.top - 8 - h);
+    p.style.left = left + 'px';
+    p.style.top = top + 'px';
+    p.style.bottom = 'auto';
+    p.style.maxHeight = Math.min(560, Math.max(180, window.innerHeight - 2 * m)) + 'px';
   };
 
   overlay.bindDrag = function () {
@@ -568,7 +529,7 @@
       if (overlay.panel.docked) {
         overlay.panel.docked = false;
         el.dockBtn.classList.remove('on');
-        el.dockBtn.title = 'Dock to a corner';
+        el.dockBtn.title = 'Dock to the chat field';
       }
       drag.moved = true;
     });
@@ -582,7 +543,7 @@
       try { el.header.releasePointerCapture(e.pointerId); } catch (err) {}
       drag = null;
       if (!moved) return;
-      if (wasDocked) overlay.savePanel({ docked: true, corner: nearestCorner(r.left, r.top, r.width, r.height) });
+      if (wasDocked) overlay.savePanel({ docked: true, left: null, top: null });
       else overlay.savePanel({ docked: false, left: r.left, top: r.top });
     };
     el.header.addEventListener('pointerup', end);
@@ -711,13 +672,9 @@
     overlay.anchor = rect;
     if (!overlay.mounted) return;
     const pill = overlay.el.pill;
-    const margin = 8;
-    const w = 52;
-    let left = Math.min(Math.max(margin, rect.right - w), window.innerWidth - w - margin);
-    let top = rect.top - 30;
-    if (top < margin) top = Math.max(margin, rect.bottom + 6);
-    pill.style.left = left + 'px';
-    pill.style.top = top + 'px';
+    const pt = chromePoint(pill.offsetWidth || 52, pill.offsetHeight || 24);
+    pill.style.left = pt.left + 'px';
+    pill.style.top = pt.top + 'px';
     if (!overlay.el.panel.hidden) overlay.positionPanel();
     overlay.positionMiniTab();
   };
