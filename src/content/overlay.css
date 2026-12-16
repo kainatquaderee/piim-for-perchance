@@ -1,0 +1,15 @@
+/* PIIM for Perchance - page-level host styles.
+   The overlay UI itself lives inside a shadow root (see overlay.js). */
+#piim-perchance-root {
+  all: initial;
+  position: fixed;
+  z-index: 2147483646;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+#piim-perchance-root * {
+  box-sizing: border-box;
+}

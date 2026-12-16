@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIIM for Perchance - Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main class="wrap">
+    <header class="head">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+          <path fill="#3b73d1" d="M12 2l7.5 2.6v6c0 5.2-3.2 8.2-7.5 10.4C7.7 18.8 4.5 15.8 4.5 10.6v-6z"/>
+          <ellipse cx="12" cy="10.4" rx="4.6" ry="2.7" fill="#fff"/>
+          <circle cx="12" cy="10.4" r="1.5" fill="#14171f"/>
+          <line x1="8.4" y1="14.6" x2="15.6" y2="6.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <h1>PIIM for Perchance</h1>
+          <p class="sub">Client-side PII masking for Perchance's AI helper chat. Everything stays on this device.</p>
+        </div>
+      </div>
+      <label class="switch" title="Enable masking">
+        <input type="checkbox" id="enabled"><span></span>
+      </label>
+    </header>
+
+    <section class="card">
+      <h2>Behaviour</h2>
+      <div class="seg" id="modes"></div>
+      <div class="toggles">
+        <label class="check"><input type="checkbox" id="liveIndicator"> Show a live count while typing</label>
+        <label class="check"><input type="checkbox" id="overlayEnabled"> Show the in-page badge and panel</label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Detectors</h2>
+      <p class="hint">Each detector replaces matches with a PIIM token such as <code>[EMAIL_REDACTED]</code>.</p>
+      <div class="cats" id="cats"></div>
+    </section>
+
+    <section class="card">
+      <h2>Custom filter rules</h2>
+      <p class="hint">Regular expressions for anything personal to you (handles, client names, ids). Matches become <code>[CUSTOM_REDACTED]</code>.</p>
+      <div class="rules" id="rules"></div>
+      <div class="actions">
+        <button class="btn" id="addRule">Add rule</button>
+        <button class="btn primary" id="save">Save settings</button>
+      </div>
+      <div class="errors" id="errors"></div>
+    </section>
+
+    <section class="card">
+      <h2>Try it</h2>
+      <p class="hint">Type or paste text to preview how it would be masked. Nothing is sent anywhere.</p>
+      <textarea id="testIn" placeholder="Hi, I am jane@example.com, call +1 415 555 0100, key [REDACTED:openai_compatible]"></textarea>
+      <pre class="out" id="testOut">-</pre>
+    </section>
+
+    <section class="card">
+      <h2>Data</h2>
+      <div class="row">
+        <span class="stat" id="stat">0 masked</span>
+        <button class="btn small" id="resetStats">Reset counters</button>
+      </div>
+      <div class="row">
+        <button class="btn small" id="export">Export settings</button>
+        <button class="btn small" id="import">Import settings</button>
+        <button class="btn small danger" id="reset">Reset to defaults</button>
+        <input type="file" id="file" accept="application/json" hidden>
+      </div>
+      <p class="hint" id="note"></p>
+    </section>
+  </main>
+
+  <script src="../core/patterns.js"></script>
+  <script src="../core/masker.js"></script>
+  <script src="../core/storage.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

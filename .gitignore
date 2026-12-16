@@ -1,0 +1,16 @@
+# Local PIIM reverse map — never commit
+.SECRETS.env
+
+# Extension build/packaging artifacts
+*.zip
+*.crx
+*.pem
+dist/
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
+
+# Editor / agent metadata
+.kateai/

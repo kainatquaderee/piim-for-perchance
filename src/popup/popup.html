@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIIM for Perchance</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="bar">
+    <span class="brand">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <path fill="#3b73d1" d="M12 2l7.5 2.6v6c0 5.2-3.2 8.2-7.5 10.4C7.7 18.8 4.5 15.8 4.5 10.6v-6z"/>
+        <ellipse cx="12" cy="10.4" rx="4.6" ry="2.7" fill="#fff"/>
+        <circle cx="12" cy="10.4" r="1.5" fill="#14171f"/>
+        <line x1="8.4" y1="14.6" x2="15.6" y2="6.2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      PIIM
+    </span>
+    <label class="switch" title="Enable masking">
+      <input type="checkbox" id="enabled"><span></span>
+    </label>
+  </header>
+
+  <p class="sub">Masks personal data in Perchance's AI helper field before a message is sent. Runs entirely on this device.</p>
+
+  <section class="block">
+    <h2>When something is found</h2>
+    <div class="seg" id="modes"></div>
+  </section>
+
+  <section class="block">
+    <h2>Detectors</h2>
+    <div class="cats" id="cats"></div>
+  </section>
+
+  <section class="block">
+    <div class="actions">
+      <button class="btn primary" id="scan">Scan field</button>
+      <button class="btn" id="filters">Filters</button>
+    </div>
+    <div class="live" id="live"></div>
+  </section>
+
+  <footer class="foot">
+    <button class="link" id="opts">All settings</button>
+    <span class="stat" id="stat">0 masked</span>
+  </footer>
+
+  <script src="../core/patterns.js"></script>
+  <script src="../core/masker.js"></script>
+  <script src="../core/storage.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
